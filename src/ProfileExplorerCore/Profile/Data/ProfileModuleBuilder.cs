@@ -4,7 +4,9 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Reflection.PortableExecutable;
 using ProfileExplorer.Core.Binary;
+using ProfileExplorer.Core.Compilers.Architecture;
 using ProfileExplorer.Core.Compilers.ASM;
 using ProfileExplorer.Core.Providers;
 using ProfileExplorer.Core.Session;
@@ -109,6 +111,16 @@ public sealed class ProfileModuleBuilder : IDisposable {
     }
 
     DiagnosticLogger.LogInfo($"[ModuleInit] Found binary file for {imageName}: {binFile.FilePath}");
+
+    // Detect architecture from the PE header and update compiler info if needed.
+    if (binFile.BinaryFile != null) {
+      var detectedMode = IRModeExtensions.FromMachineArchitecture(binFile.BinaryFile.Architecture);
+      if (compilerInfo_.IR is ASMCompilerIRInfo asmIrInfo && asmIrInfo.Mode != detectedMode) {
+        DiagnosticLogger.LogInfo($"[ModuleInit] Architecture mismatch for {imageName}: " +
+          $"was {asmIrInfo.Mode}, detected {detectedMode} from PE header (Machine={binFile.BinaryFile.Architecture})");
+        asmIrInfo.Mode = detectedMode;
+      }
+    }
 
     // Create a DisassemblerSectionLoader and LoadedDocument directly instead of calling through session
     bool isManagedImage = binFile.BinaryFile?.IsManagedImage ?? false;
@@ -224,6 +236,18 @@ public sealed class ProfileModuleBuilder : IDisposable {
 
       DiagnosticLogger.LogInfo($"[LazyBinaryLoad] Found binary for {imageName}: {binFile.FilePath}");
       DiagnosticLogger.LogInfo($"[LazyBinaryLoad] DebugInfo available: {DebugInfo != null}, compilerInfo available: {compilerInfo_ != null}");
+
+      // Detect architecture from the PE header and update compiler info if needed.
+      // The initial IRMode was guessed at trace load time (defaulting to x86_64 for 64-bit),
+      // but now we have the actual binary and can read its Machine architecture.
+      if (binFile.BinaryFile != null) {
+        var detectedMode = IRModeExtensions.FromMachineArchitecture(binFile.BinaryFile.Architecture);
+        if (compilerInfo_.IR is ASMCompilerIRInfo asmIrInfo && asmIrInfo.Mode != detectedMode) {
+          DiagnosticLogger.LogInfo($"[LazyBinaryLoad] Architecture mismatch for {imageName}: " +
+            $"was {asmIrInfo.Mode}, detected {detectedMode} from PE header (Machine={binFile.BinaryFile.Architecture})");
+          asmIrInfo.Mode = detectedMode;
+        }
+      }
 
       if (DebugInfo == null) {
         DiagnosticLogger.LogError($"[LazyBinaryLoad] DebugInfo is null for {imageName} - disassembly will fail!");

@@ -5,8 +5,8 @@ set _BUILD_TARGET="src\ProfileExplorerUI\ProfileExplorerUI.csproj"
 set _FRAMEWORK_PATH=net8.0-windows
 set _PROFILER_PATH="src\ManagedProfiler"
 set _EXTERNALS_PATH="src\external"
-set _EXTERNALS_PATH_ARM64="..\..\src\external\arm64"
-set _RESOURCES_PATH="..\..\resources"
+set _EXTERNALS_PATH_ARM64="src\external\arm64"
+set _RESOURCES_PATH="resources"
 
 if "%1"=="" (
     echo "Usage: build.bat [debug|release]"
@@ -63,8 +63,7 @@ copy %_EXTERNALS_PATH%\graphviz\build_arm64\lib\pathplan\Release\pathplan.dll %_
 copy %_EXTERNALS_PATH%\graphviz\build_arm64\lib\xdot\Release\xdot.dll %_OUT_PATH%
 copy %_EXTERNALS_PATH%\graphviz\build_arm64\plugin\core\Release\gvplugin_core.dll %_OUT_PATH%
 copy %_EXTERNALS_PATH%\graphviz\build_arm64\plugin\dot_layout\Release\gvplugin_dot_layout.dll %_OUT_PATH%
-copy %_EXTERNALS_PATH%\graphviz\windows\dependencies\libraries\vcpkg\installed\x64-windows\bin\zlib1.dll %_OUT_PATH%
-copy %_EXTERNALS_PATH%\graphviz\windows\dependencies\libraries\vcpkg\installed\x64-windows\bin\libexpat.dll %_OUT_PATH%
+rem zlib and expat are not needed: graphviz ARM64 is built with -Dwith_zlib=OFF -Dwith_expat=OFF
 
 rem Register msdia140.dll
 regsvr32 /s %_OUT_PATH%\msdia140.dll

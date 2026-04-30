@@ -1013,6 +1013,20 @@ public sealed class IRDocument : TextEditor, INotifyPropertyChanged {
     ClearSelectedElements();
     ResetRenderers();
 
+    // Reload syntax highlighting if the architecture changed since initial load
+    // (e.g., x86 -> ARM64 detected from the PE binary header).
+    // Only update documents that already use ASM highlighting, not source code views.
+    string currentName = SyntaxHighlighting?.Name;
+    if (currentName != null && currentName.Contains("ASM", StringComparison.OrdinalIgnoreCase)) {
+      var modePath = App.GetSyntaxHighlightingFilePathForCurrentMode();
+      if (!string.IsNullOrEmpty(modePath)) {
+        var newHighlighting = Utils.LoadSyntaxHighlightingFile(modePath);
+        if (newHighlighting != null && newHighlighting.Name != currentName) {
+          SyntaxHighlighting = newHighlighting;
+        }
+      }
+    }
+
     // Replace the text in the view.
     Text = parsedSection.Text.ToString();
     SectionText = parsedSection.Text; // Cache raw text.

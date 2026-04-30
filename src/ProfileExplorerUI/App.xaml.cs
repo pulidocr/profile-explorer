@@ -272,13 +272,22 @@ public partial class App : Application {
     // If a file is not set yet (first run for ex), set the default one.
     var docSettings = Settings.DocumentSettings;
 
-    //? TODO: Each compiler mode should have its own syntax saved
     if (string.IsNullOrEmpty(docSettings.SyntaxHighlightingName)) {
       docSettings.SyntaxHighlightingName = Session.CompilerInfo.DefaultSyntaxHighlightingFile;
     }
 
     var result = GetSyntaxHighlightingFileInfo(docSettings.SyntaxHighlightingName,
                                                Session.CompilerInfo.CompilerIRName);
+    return result?.Path;
+  }
+
+  /// <summary>
+  /// Returns the syntax highlighting file path that matches the current IRMode.
+  /// Does not modify any persisted settings.
+  /// </summary>
+  public static string GetSyntaxHighlightingFilePathForCurrentMode() {
+    string name = Session.CompilerInfo.DefaultSyntaxHighlightingFile;
+    var result = GetSyntaxHighlightingFileInfo(name, Session.CompilerInfo.CompilerIRName);
     return result?.Path;
   }
 
