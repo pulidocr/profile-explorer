@@ -231,10 +231,48 @@ public class SymbolFileSourceSettings : SettingsBase {
 
   public bool IsRejectedSymbolFile(SymbolFileDescriptor file) {
     bool isRejected = RejectPreviouslyFailedFiles && RejectedSymbolFiles.Contains(file);
+
     if (isRejected) {
+      // Self-heal stale negative-cache entries: a symbol file that previously failed
+      // to resolve (e.g. a private/local PDB that wasn't on disk yet) may now be
+      // available locally. In that case evict it and allow a retry instead of
+      // skipping it permanently, which would leave the module unsymbolized forever.
+      if (IsSymbolFileAvailableLocally(file)) {
+        RejectedSymbolFiles.Remove(file);
+        DiagnosticLogger.LogInfo($"[NegativeCache] Evicted now-available symbol file, will retry: {file.FileName}");
+        return false;
+      }
+
       Trace.WriteLine($"DEBUG_FILTER_DEBUG: Symbol file REJECTED - Previously failed: {file?.FileName} (ID: {file?.Id}, Age: {file?.Age})");
     }
+
     return isRejected;
+  }
+
+  /// <summary>
+  /// Checks whether a symbol file that is in the negative cache can actually be
+  /// resolved locally right now - either at its recorded (absolute) PDB path from
+  /// the trace, or inside one of the configured local symbol directories / caches.
+  /// Used to avoid permanently skipping PDBs that have since appeared on disk.
+  /// </summary>
+  private bool IsSymbolFileAvailableLocally(SymbolFileDescriptor file) {
+    if (file == null || string.IsNullOrEmpty(file.FileName)) {
+      return false;
+    }
+
+    // The ETL RSDS event records the PDB's original build path, which is often an
+    // absolute path. If that file still exists on disk it can be loaded directly.
+    try {
+      if (Path.IsPathRooted(file.FileName) && File.Exists(file.FileName)) {
+        return true;
+      }
+    }
+    catch {
+      // Ignore malformed/invalid paths.
+    }
+
+    // Otherwise look in the configured local symbol directories and symbol-server caches.
+    return IsSymbolFileInLocalCache(file);
   }
 
   /// <summary>
